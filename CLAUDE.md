@@ -22,7 +22,7 @@ Web app familiale (PWA) à installer sur iPhone depuis Safari (Partager, puis «
   - Les messages 3 et 4 avec leur texte par défaut.
   - Pas de relance automatique.
   - Pour l'ado, seulement les réponses « J'arrive » et « Déjà là ».
-- Premium débloque tout. Pour l'instant, il s'active avec un code saisi dans les Réglages (`f.premium = true`). Le vrai paiement en ligne n'est pas encore fait ni choisi.
+- Premium débloque tout. Pour l'instant, il s'active avec un code saisi dans les Réglages (`f.premium = true`). Chaque code ne sert qu'à une famille : le store Blobs `codes` retient qui l'a utilisé. La liste des codes est dans `PREMIUM_CODES`. Seb a sa liste dans les fichiers du projet, jamais dans le dépôt. Le vrai paiement en ligne n'est pas encore fait ni choisi.
 - Les limites sont vérifiées par le serveur (`netlify/functions/lib/core.mjs`, `isPremium`, `activeIds`) et l'écran les reflète.
 
 ## Technique
