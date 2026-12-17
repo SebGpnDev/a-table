@@ -46,9 +46,12 @@ function needPremium(what) {
 }
 
 // Codes Premium rangés dans la variable d'environnement PREMIUM_CODES (séparés par des virgules).
+// Chaque code ne sert qu'à une famille : le serveur retient qui l'a utilisé.
+export const normalizeCode = (code) => String(code ?? '').trim().toUpperCase();
+
 export function unlock(f, code, validCodes) {
-  const c = String(code ?? '').trim().toUpperCase();
-  if (!c || !validCodes.map((x) => x.trim().toUpperCase()).filter(Boolean).includes(c)) {
+  const c = normalizeCode(code);
+  if (!c || !validCodes.map(normalizeCode).filter(Boolean).includes(c)) {
     throw httpError(400, 'Code invalide');
   }
   f.premium = true;

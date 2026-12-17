@@ -22,7 +22,9 @@ Web app familiale (PWA) à installer sur iPhone depuis Safari (Partager, puis «
   - Les messages 3 et 4 avec leur texte par défaut.
   - Pas de relance automatique.
   - Pour l'ado, seulement les réponses « J'arrive » et « Déjà là ».
-- Premium débloque tout. Pour l'instant, il s'active avec un code saisi dans les Réglages (`f.premium = true`). Le vrai paiement en ligne n'est pas encore fait ni choisi.
+- Premium débloque tout. Il s'active de deux façons, qui posent toutes les deux `f.premium = true`.
+  - **Paiement Stripe** : le bouton « Passer à Premium » ouvre le lien de paiement Stripe (`STRIPE_PAYMENT_LINK`) avec `client_reference_id=<famille>`. Stripe prévient ensuite `/stripe-webhook` (`netlify/functions/stripe-webhook.mjs`), qui vérifie la signature avec `STRIPE_WEBHOOK_SECRET` et débloque la famille. Si un abonnement est résilié (`customer.subscription.deleted`), la famille repasse en gratuit ; le store Blobs `abonnements` fait le lien entre l'abonnement et la famille.
+  - **Code** saisi dans les Réglages, sous « J'ai un code ». Chaque code ne sert qu'à une famille : le store Blobs `codes` retient qui l'a utilisé. La liste des codes est dans `PREMIUM_CODES`. Seb a sa liste dans les fichiers du projet, jamais dans le dépôt. 
 - Les limites sont vérifiées par le serveur (`netlify/functions/lib/core.mjs`, `isPremium`, `activeIds`) et l'écran les reflète.
 
 ## Technique
@@ -33,6 +35,9 @@ Web app familiale (PWA) à installer sur iPhone depuis Safari (Partager, puis «
 - Variables Netlify, dont les valeurs ne doivent jamais être écrites dans le dépôt :
   - `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY` (la seconde est marquée secrète) : les clés des notifications.
   - `PREMIUM_CODES` : les codes Premium valides, séparés par des virgules.
+  - `STRIPE_PAYMENT_LINK` : le lien de paiement Stripe (https://buy.stripe.com/…).
+  - `STRIPE_WEBHOOK_SECRET` : le secret du webhook Stripe (whsec_…), marqué secret.
+  - Webhook Stripe à créer vers `https://atabletoutlemonde.netlify.app/stripe-webhook`, avec les événements `checkout.session.completed`, `checkout.session.async_payment_succeeded` et `customer.subscription.deleted`.
 - Adresse en ligne : https://atabletoutlemonde.netlify.app
 
 ## Vérifier

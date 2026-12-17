@@ -11,7 +11,7 @@ Web app familiale à installer sur iPhone (depuis Safari : Partager, puis « Sur
 
 - 7 jours d'essai avec tout inclus à la création de la famille.
 - Ensuite, en gratuit : 2 parents et 1 ado, « Dans 5 ou 10 min » côté parent, messages par défaut, pas de relance automatique ni de réponse « Dans … min » pour l'ado.
-- Premium débloque tout avec un code saisi dans les Réglages. Les codes valides sont dans la variable Netlify `PREMIUM_CODES` (séparés par des virgules). Le paiement en ligne viendra plus tard.
+- Premium débloque tout : paiement par carte avec Stripe, déblocage automatique, ou code saisi dans les Réglages. Les codes valides sont dans la variable Netlify `PREMIUM_CODES` (séparés par des virgules) ; chaque code ne sert qu'à une seule famille.
 
 ## Hébergement (gratuit, Netlify)
 

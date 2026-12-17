@@ -4,8 +4,8 @@ import * as core from './core.mjs';
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
 
-// store : { get(id), set(id, family) }   push : async (family, notifications) => void
-export function makeHandler({ store, push, vapidPublicKey, premiumCodes = [] }) {
+// store : { get(id), set(id, family), getCode(code), setCode(code, familyId) }   push : async (family, notifications) => void
+export function makeHandler({ store, push, vapidPublicKey, premiumCodes = [], paymentLink = '' }) {
   async function withFamily(fid, fn) {
     const f = await store.get(fid);
     if (!f) throw Object.assign(new Error('Famille introuvable'), { status: 404 });
@@ -21,6 +21,7 @@ export function makeHandler({ store, push, vapidPublicKey, premiumCodes = [] }) 
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     try {
       if (parts[0] === 'vapid' && req.method === 'GET') return json({ key: vapidPublicKey || null });
+      if (parts[0] === 'config' && req.method === 'GET') return json({ paymentLink: paymentLink || null });
 
       if (parts[0] === 'family' && parts.length === 1 && req.method === 'POST') {
         const { family, member } = core.createFamily(body.name);
@@ -38,6 +39,16 @@ export function makeHandler({ store, push, vapidPublicKey, premiumCodes = [] }) 
         return json({ family: core.publicFamily(f) });
       }
       if (req.method !== 'POST') return json({ error: 'Méthode non permise' }, 405);
+
+      // Code Premium : valable pour une seule famille.
+      if (action === 'premium') {
+        const code = core.normalizeCode(body.code);
+        const owner = code && (await store.getCode(code));
+        if (owner && owner !== fid) return json({ error: 'Ce code a déjà été utilisé' }, 400);
+        const family = await withFamily(fid, (f) => { core.unlock(f, code, premiumCodes); return []; });
+        await store.setCode(code, fid);
+        return json({ family });
+      }
 
       let extra = {};
       const family = await withFamily(fid, (f) => {
@@ -62,9 +73,6 @@ export function makeHandler({ store, push, vapidPublicKey, premiumCodes = [] }) 
             return core.answer(f, body);
           case 'nudge':
             return core.nudge(f, body.memberId);
-          case 'premium':
-            core.unlock(f, body.code, premiumCodes);
-            return [];
           case 'end':
             core.endCall(f);
             return [];

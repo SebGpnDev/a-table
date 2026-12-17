@@ -8,9 +8,15 @@ import { tick } from '../netlify/functions/lib/core.mjs';
 
 const root = new URL('../public/', import.meta.url).pathname;
 const families = new Map();
-const store = { get: async (id) => structuredClone(families.get(id) ?? null), set: async (id, f) => families.set(id, structuredClone(f)) };
+const codes = new Map();
+const store = {
+  get: async (id) => structuredClone(families.get(id) ?? null),
+  set: async (id, f) => families.set(id, structuredClone(f)),
+  getCode: async (c) => codes.get(c) ?? null,
+  setCode: async (c, fid) => codes.set(c, fid),
+};
 const push = async (_f, notes) => notes.forEach((n) => console.log(`[notif → ${n.to}] ${n.title} — ${n.body}`));
-const handle = makeHandler({ store, push, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '', premiumCodes: (process.env.PREMIUM_CODES || 'ESSAI').split(',') });
+const handle = makeHandler({ store, push, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '', premiumCodes: (process.env.PREMIUM_CODES || 'ESSAI,ESSAI2').split(','), paymentLink: process.env.STRIPE_PAYMENT_LINK || 'https://buy.stripe.com/test_exemple' });
 
 setInterval(() => {
   for (const f of families.values()) {
