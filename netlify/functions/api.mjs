@@ -1,0 +1,22 @@
+import { getStore } from '@netlify/blobs';
+import { makeHandler } from './lib/router.mjs';
+import { sendAll, vapidPublicKey } from './lib/webpush.mjs';
+
+const blobs = () => getStore({ name: 'familles', consistency: 'strong' });
+
+const store = {
+  get: (id) => (/^[\w-]{8,32}$/.test(id) ? blobs().get(id, { type: 'json' }) : null),
+  set: (id, f) => blobs().setJSON(id, f),
+};
+
+const handle = makeHandler({
+  store,
+  vapidPublicKey,
+  push: async (f, notes) => {
+    if (await sendAll(f, notes)) await store.set(f.id, f);
+  },
+});
+
+export default (req) => handle(req);
+
+export const config = { path: '/api/*' };
