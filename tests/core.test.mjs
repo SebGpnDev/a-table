@@ -83,3 +83,13 @@ test('les abonnements ne sortent jamais du serveur', () => {
   assert.equal(pub.subs, undefined);
   assert.equal(pub.members.find((m) => m.id === lea.id).notif, true);
 });
+
+test('un parent peut appeler un autre adulte, mais pas lui-même', () => {
+  const { f, papa, lea } = setup();
+  const maman = core.addMember(f, 'Maman', 'parent');
+  const notes = core.startCall(f, { from: papa.id, to: [papa.id, maman.id, lea.id] }, 0);
+  assert.deepEqual(notes.map((n) => n.to).sort(), [maman.id, lea.id].sort());
+  core.answer(f, { memberId: maman.id, kind: 'arrive' }, 0);
+  assert.equal(f.call.targets[maman.id].answer, "J'arrive");
+  assert.throws(() => core.startCall(f, { from: papa.id, to: [papa.id] }), /au moins une personne/);
+});
