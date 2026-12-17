@@ -10,7 +10,15 @@ export const CALL_TTL_MS = 45 * 60 * 1000; // un appel s'éteint seul après 45 
 export const STEP_MIN = 5;
 export const MAX_STEPS = 6; // 5 à 30 min
 
-const MESSAGES = ["C'est chaud !", 'Dans {m} min', 'On mange dehors', 'Mettez la table'];
+// Deux messages fixes, puis 2 à 4 messages que le parent écrit lui-même.
+export const FIXED = ["C'est prêt !", 'Dans {m} min'];
+export const DEFAULT_CUSTOM = ['Venez mettre la table', 'On mange dehors'];
+export const MIN_CUSTOM = 2;
+export const MAX_CUSTOM = 4;
+
+export function customMessages(f) {
+  return Array.isArray(f.settings.messages) ? f.settings.messages : DEFAULT_CUSTOM;
+}
 
 export function newId(bytes = 9) {
   return randomBytes(bytes).toString('base64url');
@@ -45,7 +53,7 @@ export function createFamily(parentName) {
       id: newId(12),
       createdAt: Date.now(),
       members: [parent],
-      settings: { maxSteps: 3, relance: true },
+      settings: { maxSteps: 3, relance: true, messages: [...DEFAULT_CUSTOM] },
       subs: {},
       call: null,
     },
@@ -70,19 +78,27 @@ export function removeMember(f, memberId) {
   delete f.subs[memberId];
 }
 
-export function updateSettings(f, { maxSteps, relance }) {
+export function updateSettings(f, { maxSteps, relance, messages }) {
   if (maxSteps !== undefined) {
     const n = Number(maxSteps);
     if (!Number.isInteger(n) || n < 0 || n > MAX_STEPS) throw httpError(400, 'Réglage invalide');
     f.settings.maxSteps = n;
   }
   if (relance !== undefined) f.settings.relance = !!relance;
+  if (messages !== undefined) {
+    if (!Array.isArray(messages) || messages.length < MIN_CUSTOM || messages.length > MAX_CUSTOM) {
+      throw httpError(400, 'Il faut de 2 à 4 messages');
+    }
+    const clean = messages.map((m) => String(m ?? '').trim().slice(0, 40));
+    if (clean.some((m) => !m)) throw httpError(400, 'Un message est vide');
+    f.settings.messages = clean;
+  }
 }
 
-export function messageText(index, mins) {
-  const tpl = MESSAGES[index];
+export function messageText(index, mins, custom = DEFAULT_CUSTOM) {
+  const tpl = [...FIXED, ...custom][index];
   if (tpl === undefined) return null;
-  return tpl.replace('{m}', String(mins));
+  return index === 1 ? tpl.replace('{m}', String(mins)) : tpl;
 }
 
 function member(f, id) {
@@ -100,7 +116,7 @@ export function startCall(f, { from, to, message, msgMins }, now = Date.now()) {
   let text = null;
   if (message !== null && message !== undefined && message !== -1) {
     const mins = Math.min(30, Math.max(5, Math.round(Number(msgMins || 5) / 5) * 5));
-    text = messageText(Number(message), mins);
+    text = messageText(Number(message), mins, customMessages(f));
   }
   f.call = {
     id: newId(6),

@@ -15,7 +15,7 @@ test('un parent appelle les ados choisis', () => {
   assert.equal(notes.length, 1);
   assert.equal(notes[0].to, lea.id);
   assert.deepEqual(Object.keys(f.call.targets), [lea.id]);
-  assert.equal(f.call.message, "C'est chaud !");
+  assert.equal(f.call.message, "C'est prêt !");
   assert.ok(!f.call.targets[hugo.id]);
 });
 
@@ -92,4 +92,24 @@ test('un parent peut appeler un autre adulte, mais pas lui-même', () => {
   core.answer(f, { memberId: maman.id, kind: 'arrive' }, 0);
   assert.equal(f.call.targets[maman.id].answer, "J'arrive");
   assert.throws(() => core.startCall(f, { from: papa.id, to: [papa.id] }), /au moins une personne/);
+});
+
+test('messages personnalisés : 2 à 4, envoyés tels quels', () => {
+  const { f, papa, lea } = setup();
+  assert.deepEqual(f.settings.messages, ['Venez mettre la table', 'On mange dehors']);
+  assert.throws(() => core.updateSettings(f, { messages: ['Seul'] }), /2 à 4/);
+  assert.throws(() => core.updateSettings(f, { messages: ['a', 'b', 'c', 'd', 'e'] }), /2 à 4/);
+  assert.throws(() => core.updateSettings(f, { messages: ['a', '  '] }), /vide/);
+  core.updateSettings(f, { messages: ['On mange dehors', 'Venez mettre la table', 'Lavez-vous les mains'] });
+  core.startCall(f, { from: papa.id, to: [lea.id], message: 4 }, 0);
+  assert.equal(f.call.message, 'Lavez-vous les mains');
+  core.startCall(f, { from: papa.id, to: [lea.id], message: 1, msgMins: 20 }, 0);
+  assert.equal(f.call.message, 'Dans 20 min');
+});
+
+test('une famille créée avant les messages personnalisés garde les valeurs par défaut', () => {
+  const { f, papa, lea } = setup();
+  delete f.settings.messages;
+  core.startCall(f, { from: papa.id, to: [lea.id], message: 3 }, 0);
+  assert.equal(f.call.message, 'On mange dehors');
 });
