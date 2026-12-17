@@ -204,3 +204,14 @@ h1 { margin: 0; font-family: var(--title); font-weight: 800; font-size: 34px; li
 .center { text-align: center; }
 [hidden] { display: none !important; }
 .sent .hint { color: var(--muted); }
+
+/* Petits mots : 2 fixes côte à côte, puis un par ligne */
+.msgs { display: flex; flex-direction: column; gap: 8px; }
+.msg-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.msgs .chip { width: 100%; min-height: 44px; border-radius: 22px; }
+.msg-edit { display: flex; align-items: center; gap: 6px; }
+.msg-edit .field { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; padding: 0 12px; }
+.msg-edit.fixed { justify-content: space-between; background: var(--bg); border-radius: 14px; padding: 12px 14px; font-weight: 600; }
+.msg-edit.fixed em { font-style: normal; font-size: 13px; color: var(--muted); font-weight: 500; }
+.msg-edit { gap: 4px; }
+.msg-edit .icon-btn { width: 36px; height: 36px; border-radius: 18px; flex-shrink: 0; }

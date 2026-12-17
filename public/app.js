@@ -1,7 +1,9 @@
 // « À table » : un parent appelle, chaque ado répond.
 const $app = document.getElementById('app');
 const STEPS = [5, 10, 15, 20, 25, 30];
-const MESSAGES = ["C'est chaud !", 'Dans {m} min', 'On mange dehors', 'Mettez la table'];
+const FIXED = ["C'est prêt !", 'Dans {m} min'];
+const DEFAULT_CUSTOM = ['Venez mettre la table', 'On mange dehors'];
+const MAX_CUSTOM = 4;
 const RELANCE_MS = 2 * 60 * 1000;
 
 const qs = new URLSearchParams(location.search);
@@ -33,7 +35,8 @@ const meMember = () => S.family?.members.find((m) => m.id === S.me);
 const kids = () => S.family.members.filter((m) => m.id !== S.me);
 const isCalled = () => { const t = S.family?.call?.active && S.family.call.targets[S.me]; return !!t && (!t.answer || S.editing); };
 const maxMins = () => (S.family?.settings.maxSteps ?? 3) * 5;
-const msgText = (i, mins) => (MESSAGES[i] ?? '').replace('{m}', mins);
+const customs = () => (Array.isArray(S.family?.settings.messages) ? S.family.settings.messages : DEFAULT_CUSTOM);
+const msgText = (i, mins) => ([...FIXED, ...customs()][i] ?? '').replace('{m}', mins);
 
 function persist() {
   localStorage.setItem('a-table', JSON.stringify({ fid: S.fid, me: S.me }));
@@ -97,6 +100,8 @@ const ico = {
   table: '<svg aria-hidden="true" width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18"/><path d="M5 11a7 7 0 0 1 14 0"/><path d="M12 4V3"/><path d="M4 15h16"/><path d="M6 15v4"/><path d="M18 15v4"/></svg>',
   minus: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
   plus: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>',
+  up: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
+  down: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
   x: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
 
@@ -186,6 +191,7 @@ function pickerHTML(limit) {
 function parentMain() {
   const f = S.family;
   const ks = kids();
+  if (S.msg >= customs().length + 2) S.msg = 0;
   const n = ks.filter((k) => !S.off.has(k.id)).length;
   const live = f.call?.active;
   const kidsHTML = ks.length
@@ -216,7 +222,13 @@ function parentMain() {
     <div class="stack rel">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
         <div class="label">Petit mot</div><div class="hint" style="font-size:12px">Appui long sur « Dans … min » pour régler</div></div>
-      <div class="chips">${MESSAGES.map((_, i) => `<button class="chip${i === 1 ? ' noselect' : ''}" data-act="msg" data-i="${i}" ${i === 1 ? 'data-hold="parent"' : ''} aria-pressed="${S.msg === i}">${esc(msgText(i, S.msgMins))}</button>`).join('')}</div>
+      <div class="msgs">
+        <div class="msg-row2">
+          <button class="chip" data-act="msg" data-i="0" aria-pressed="${S.msg === 0}">${esc(msgText(0))}</button>
+          <button class="chip noselect" data-act="msg" data-i="1" data-hold="parent" aria-pressed="${S.msg === 1}">${esc(msgText(1, S.msgMins))}</button>
+        </div>
+        ${customs().map((m, j) => `<button class="chip" data-act="msg" data-i="${j + 2}" aria-pressed="${S.msg === j + 2}">${esc(m)}</button>`).join('')}
+      </div>
       ${pickerHTML(30)}
     </div>
     <div class="row">
@@ -312,6 +324,16 @@ function settings() {
       </div>
     </div>
     <div class="stack">
+      <div class="label">Petits mots</div>
+      <div class="card stack">
+        <div class="hint" style="font-size:14px;line-height:1.45">Les deux premiers sont fixes. Tu peux modifier les autres, changer leur ordre et en avoir jusqu'à ${MAX_CUSTOM}.</div>
+        <div class="msg-edit fixed"><span>${esc(FIXED[0])}</span><em>fixe</em></div>
+        <div class="msg-edit fixed"><span>Dans … min</span><em>fixe · appui long</em></div>
+        ${msgEditor()}
+        ${customs().length < MAX_CUSTOM ? '<button class="btn" data-act="msg-add">Ajouter un message</button>' : ''}
+      </div>
+    </div>
+    <div class="stack">
       <div class="label">La famille</div>
       <div class="card" style="padding:8px 16px">${members}</div>
       <form class="card stack" data-form="add">
@@ -329,6 +351,22 @@ function settings() {
       </div>
     </div>
   </section>`;
+}
+
+function msgEditor() {
+  const list = customs();
+  return list.map((m, j) => `<div class="msg-edit">
+      <input class="field" data-msg="${j}" value="${esc(m)}" maxlength="40" aria-label="Message ${j + 3}">
+      <button class="icon-btn" data-act="msg-move" data-j="${j}" data-d="-1" aria-label="Monter" ${j === 0 ? 'disabled' : ''}>${ico.up}</button>
+      <button class="icon-btn" data-act="msg-move" data-j="${j}" data-d="1" aria-label="Descendre" ${j === list.length - 1 ? 'disabled' : ''}>${ico.down}</button>
+      ${list.length > 2 ? `<button class="icon-btn" data-act="msg-del" data-j="${j}" aria-label="Supprimer">${ico.x}</button>` : ''}
+    </div>`).join('');
+}
+
+function saveMessages(list) {
+  S.family.settings.messages = list;
+  render();
+  act('settings', { messages: list });
 }
 
 function adoScreen() {
@@ -454,6 +492,21 @@ $app.addEventListener('click', async (e) => {
       else { await navigator.clipboard?.writeText(url); toast('Lien copié'); }
       break;
     }
+    case 'msg-add':
+      saveMessages([...customs(), 'Nouveau message']);
+      setTimeout(() => { const el = $app.querySelector(`[data-msg="${customs().length - 1}"]`); el?.focus(); el?.select(); }, 50);
+      break;
+    case 'msg-del': {
+      const list = customs().filter((_, j) => j !== Number(b.dataset.j));
+      saveMessages(list); break;
+    }
+    case 'msg-move': {
+      const list = [...customs()];
+      const j = Number(b.dataset.j), k = j + Number(b.dataset.d);
+      if (k < 0 || k >= list.length) break;
+      [list[j], list[k]] = [list[k], list[j]];
+      saveMessages(list); break;
+    }
     case 'notif':
       enableNotifications(); break;
     case 'ans':
@@ -467,6 +520,16 @@ async function sendAnswer(kind, mins) {
   const r = await act('answer', { memberId: S.me, kind, mins });
   if (r) { S.editing = false; render(); }
 }
+
+$app.addEventListener('change', (e) => {
+  const input = e.target.closest('[data-msg]');
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text) { toast('Un message ne peut pas être vide'); input.value = customs()[Number(input.dataset.msg)]; return; }
+  const list = [...customs()];
+  list[Number(input.dataset.msg)] = text;
+  saveMessages(list);
+});
 
 $app.addEventListener('submit', async (e) => {
   e.preventDefault();
