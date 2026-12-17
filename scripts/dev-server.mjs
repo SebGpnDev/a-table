@@ -16,7 +16,7 @@ const store = {
   setCode: async (c, fid) => codes.set(c, fid),
 };
 const push = async (_f, notes) => notes.forEach((n) => console.log(`[notif → ${n.to}] ${n.title} — ${n.body}`));
-const handle = makeHandler({ store, push, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '', premiumCodes: (process.env.PREMIUM_CODES || 'ESSAI,ESSAI2').split(',') });
+const handle = makeHandler({ store, push, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '', premiumCodes: (process.env.PREMIUM_CODES || 'ESSAI,ESSAI2').split(','), paymentLink: process.env.STRIPE_PAYMENT_LINK || 'https://buy.stripe.com/test_exemple' });
 
 setInterval(() => {
   for (const f of families.values()) {

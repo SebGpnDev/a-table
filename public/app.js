@@ -21,6 +21,7 @@ const S = {
   addRole: 'ado',
   hold: null,
   busy: false,
+  payLink: null, // page de paiement Stripe, si elle est configurée
 };
 
 // ---------- Outils ----------
@@ -361,15 +362,24 @@ function settings() {
   </section>`;
 }
 
+function payButton(label) {
+  if (!S.payLink) return '';
+  const url = `${S.payLink}${S.payLink.includes('?') ? '&' : '?'}client_reference_id=${encodeURIComponent(S.fid)}`;
+  return `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">${label}</a>
+    <div class="hint center">Paiement sécurisé par Stripe. Premium s’active tout seul juste après.</div>`;
+}
+
 function premiumCard() {
   const f = S.family;
   if (f.paid) return `<div class="row"><div><div class="t">Premium actif</div><div class="hint">Toutes les options sont débloquées.</div></div>${ico.check}</div>`;
   if (prem()) {
     const end = new Date(f.trialEndsAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     return `<div class="card stack premium"><div style="font-size:17px;font-weight:700">Essai gratuit en cours</div>
-      <div class="hint" style="font-size:14px;line-height:1.45">Tout est inclus jusqu’au ${end}. Ensuite, les options marquées ${PTAG} demandent un code Premium.</div>
-      <input class="field" name="code" placeholder="Code Premium" autocapitalize="characters" autocomplete="off">
-      <button class="btn" data-act="unlock">Débloquer dès maintenant</button></div>`;
+      <div class="hint" style="font-size:14px;line-height:1.45">Tout est inclus jusqu’au ${end}. Ensuite, les options marquées ${PTAG} demandent Premium.</div>
+      ${payButton('Passer à Premium')}
+      <details class="code-box"><summary>J’ai un code</summary>
+        <input class="field" name="code" placeholder="Code Premium" autocapitalize="characters" autocomplete="off">
+        <button class="btn" data-act="unlock">Débloquer</button></details></div>`;
   }
   return `<div class="card stack premium">
     <div style="font-size:17px;font-weight:700">Passer à Premium</div>
@@ -380,8 +390,10 @@ function premiumCard() {
       <li>Réponse « Dans … min » pour l’ado</li>
       <li>Messages 3 à 6 personnalisés</li>
     </ul>
-    <input class="field" name="code" placeholder="Code Premium" autocapitalize="characters" autocomplete="off">
-    <button class="btn primary" data-act="unlock">Débloquer</button>
+    ${payButton('Passer à Premium')}
+    <details class="code-box"><summary>J’ai un code</summary>
+      <input class="field" name="code" placeholder="Code Premium" autocapitalize="characters" autocomplete="off">
+      <button class="btn" data-act="unlock">Débloquer</button></details>
   </div>`;
 }
 
@@ -646,6 +658,7 @@ if ('serviceWorker' in navigator) {
 persist();
 render();
 refresh();
+api('config').then((c) => { S.payLink = c.paymentLink; render(); }).catch(() => {});
 // Mise à jour régulière : toutes les 3 s pendant un appel, sinon toutes les 15 s.
 let ticks = 0;
 setInterval(() => {

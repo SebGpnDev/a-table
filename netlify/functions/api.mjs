@@ -16,6 +16,7 @@ const handle = makeHandler({
   store,
   vapidPublicKey,
   premiumCodes: (process.env.PREMIUM_CODES || '').split(','),
+  paymentLink: process.env.STRIPE_PAYMENT_LINK || '',
   push: async (f, notes) => {
     if (await sendAll(f, notes)) await store.set(f.id, f);
   },

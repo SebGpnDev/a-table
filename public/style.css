@@ -224,3 +224,8 @@ h1 { margin: 0; font-family: var(--title); font-weight: 800; font-size: 34px; li
 .stepper.off, .segs.off { opacity: .35; pointer-events: none; }
 .premium { border: 2px solid #F2C35B; }
 .premium ul { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--ink); }
+
+a.btn { text-decoration: none; color: inherit; }
+a.btn.primary { color: #fff; }
+.code-box summary { font-size: 14px; color: var(--muted); cursor: pointer; padding: 6px 0; }
+.code-box[open] { display: flex; flex-direction: column; gap: 8px; }
