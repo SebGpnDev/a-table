@@ -215,3 +215,12 @@ h1 { margin: 0; font-family: var(--title); font-weight: 800; font-size: 34px; li
 .msg-edit.fixed em { font-style: normal; font-size: 13px; color: var(--muted); font-weight: 500; }
 .msg-edit { gap: 4px; }
 .msg-edit .icon-btn { width: 36px; height: 36px; border-radius: 18px; flex-shrink: 0; }
+
+/* Premium */
+.ptag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .3px; color: #7A4B00; background: #FFE7B3; border-radius: 8px; padding: 2px 7px; vertical-align: middle; text-transform: none; }
+.kid.locked { opacity: 1; background: var(--soft); }
+.kid.locked .name { color: var(--muted); }
+.switch[aria-disabled="true"] { opacity: .45; }
+.stepper.off, .segs.off { opacity: .35; pointer-events: none; }
+.premium { border: 2px solid #F2C35B; }
+.premium ul { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--ink); }

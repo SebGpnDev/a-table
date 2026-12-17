@@ -12,6 +12,7 @@ const store = {
 const handle = makeHandler({
   store,
   vapidPublicKey,
+  premiumCodes: (process.env.PREMIUM_CODES || '').split(','),
   push: async (f, notes) => {
     if (await sendAll(f, notes)) await store.set(f.id, f);
   },

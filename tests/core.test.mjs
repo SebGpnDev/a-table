@@ -2,8 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as core from '../netlify/functions/lib/core.mjs';
 
-function setup() {
-  const { family: f, member: papa } = core.createFamily('Papa');
+// Famille créée il y a longtemps : l'essai de 7 jours est fini.
+function oldFamily(name = 'Papa') {
+  const r = core.createFamily(name);
+  r.family.createdAt = 0;
+  return r;
+}
+
+function setup(premium = true) {
+  const { family: f, member: papa } = oldFamily();
+  f.premium = premium;
   const lea = core.addMember(f, 'Léa', 'ado');
   const hugo = core.addMember(f, 'Hugo', 'ado');
   return { f, papa, lea, hugo };
@@ -112,4 +120,49 @@ test('une famille créée avant les messages personnalisés garde les valeurs pa
   delete f.settings.messages;
   core.startCall(f, { from: papa.id, to: [lea.id], message: 3 }, 0);
   assert.equal(f.call.message, 'On mange dehors');
+});
+
+test('gratuit : 2 parents et 1 ado au plus', () => {
+  const { family: f } = oldFamily();
+  core.addMember(f, 'Maman', 'parent');
+  core.addMember(f, 'Léa', 'ado');
+  assert.throws(() => core.addMember(f, 'Papi', 'parent'), (e) => e.status === 402);
+  assert.throws(() => core.addMember(f, 'Hugo', 'ado'), (e) => e.status === 402);
+});
+
+test('gratuit : les membres en trop restent verrouillés, Premium les débloque', () => {
+  const { f, papa, lea, hugo } = setup(true); // famille créée avant les limites
+  f.premium = false;
+  assert.equal(core.publicFamily(f).members.find((m) => m.id === hugo.id).locked, true);
+  const notes = core.startCall(f, { from: papa.id, to: [lea.id, hugo.id] }, 0);
+  assert.deepEqual(notes.map((n) => n.to), [lea.id]);
+  assert.throws(() => core.unlock(f, 'faux', ['BONCODE']), /invalide/);
+  core.unlock(f, ' boncode ', ['BONCODE']);
+  assert.equal(core.publicFamily(f).members.find((m) => m.id === hugo.id).locked, false);
+});
+
+test('gratuit : pas de relance auto, pas de délai ado, parent à 10 min, messages par défaut', () => {
+  const { family: f, member: papa } = oldFamily();
+  const lea = core.addMember(f, 'Léa', 'ado');
+  assert.throws(() => core.updateSettings(f, { relance: true }), (e) => e.status === 402);
+  assert.throws(() => core.updateSettings(f, { maxSteps: 2 }), (e) => e.status === 402);
+  assert.throws(() => core.updateSettings(f, { messages: ['a', 'b'] }), (e) => e.status === 402);
+  core.startCall(f, { from: papa.id, to: [lea.id], message: 1, msgMins: 25 }, 0);
+  assert.equal(f.call.message, 'Dans 10 min');
+  assert.equal(f.call.relance, false);
+  assert.equal(core.tick(f, 10 * 60_000).length, 0);
+  assert.throws(() => core.answer(f, { memberId: lea.id, kind: 'later', mins: 5 }), /Pas de délai/);
+  const pub = core.publicFamily(f);
+  assert.equal(pub.premium, false);
+  assert.equal(pub.settings.relance, false);
+  assert.equal(pub.settings.maxSteps, 0);
+});
+
+test('essai de 7 jours : tout inclus, puis retour au gratuit', () => {
+  const { family: f } = core.createFamily('Papa');
+  const day = 24 * 60 * 60 * 1000;
+  assert.equal(core.isPremium(f, f.createdAt + 6 * day), true);
+  core.addMember(f, 'Léa', 'ado');
+  core.addMember(f, 'Hugo', 'ado'); // autorisé pendant l'essai
+  assert.equal(core.isPremium(f, f.createdAt + 7 * day + 1), false);
 });

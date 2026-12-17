@@ -10,7 +10,7 @@ const root = new URL('../public/', import.meta.url).pathname;
 const families = new Map();
 const store = { get: async (id) => structuredClone(families.get(id) ?? null), set: async (id, f) => families.set(id, structuredClone(f)) };
 const push = async (_f, notes) => notes.forEach((n) => console.log(`[notif → ${n.to}] ${n.title} — ${n.body}`));
-const handle = makeHandler({ store, push, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '' });
+const handle = makeHandler({ store, push, vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '', premiumCodes: (process.env.PREMIUM_CODES || 'ESSAI').split(',') });
 
 setInterval(() => {
   for (const f of families.values()) {
@@ -24,6 +24,12 @@ const port = Number(process.env.PORT || 8888);
 
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${port}`);
+  // Outil de test local : termine l'essai gratuit d'une famille (/dev/fin-essai?f=ID).
+  if (url.pathname === '/dev/fin-essai') {
+    const f = families.get(url.searchParams.get('f'));
+    if (f) f.createdAt = 0;
+    return res.writeHead(f ? 204 : 404).end();
+  }
   if (url.pathname.startsWith('/api/')) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
