@@ -29,7 +29,9 @@ const route = () => location.hash.replace('#', '') || 'main';
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const meMember = () => S.family?.members.find((m) => m.id === S.me);
-const kids = () => S.family.members.filter((m) => m.role === 'ado');
+// Tous les membres sauf moi : ados et adultes peuvent être appelés.
+const kids = () => S.family.members.filter((m) => m.id !== S.me);
+const isCalled = () => { const t = S.family?.call?.active && S.family.call.targets[S.me]; return !!t && (!t.answer || S.editing); };
 const maxMins = () => (S.family?.settings.maxSteps ?? 3) * 5;
 const msgText = (i, mins) => (MESSAGES[i] ?? '').replace('{m}', mins);
 
@@ -191,9 +193,9 @@ function parentMain() {
         const on = !S.off.has(k.id);
         return `<button class="kid" data-act="toggle" data-id="${k.id}" aria-pressed="${on}">
           <div class="avatar">${initial(k.name)}</div><div class="name">${esc(k.name)}</div>
-          <div class="sub">${k.notif ? 'prêt' : 'pas de notif'}</div></button>`;
+          <div class="sub">${k.role === 'parent' ? 'Adulte' : 'Ado'}</div></button>`;
       }).join('')}</div>`
-    : `<div class="tip"><div class="t">Aucun ado pour l'instant</div><p>Ajoute-les dans les réglages, puis envoie-leur le lien.</p>
+    : `<div class="tip"><div class="t">Personne d'autre pour l'instant</div><p>Ajoute la famille dans les réglages, puis envoie le lien à chacun.</p>
        <button class="btn" data-go="reglages">Ouvrir les réglages</button></div>`;
   return `<section class="screen">
     <div class="top"><div class="brand">À table</div>
@@ -204,12 +206,12 @@ function parentMain() {
     <h1>Le repas est prêt ?</h1>
     <div class="stack">
       <div class="label">Qui appeler ?</div>
-      ${ks.length ? `<div class="hint" style="margin-top:-4px">Touche un ado pour le retirer de l'appel</div>` : ''}
+      ${ks.length ? `<div class="hint" style="margin-top:-4px">Touche quelqu'un pour le retirer de l'appel</div>` : ''}
       ${kidsHTML}
     </div>
     <div class="call-zone">
       <button class="big" data-act="call" ${n ? '' : 'disabled'}>${ico.bell()}<span>À table !</span></button>
-      <div class="hint" style="margin-top:8px">${n === 0 ? 'Choisis au moins un ado' : n === 1 ? '1 ado sera prévenu' : `${n} ados seront prévenus`}</div>
+      <div class="hint" style="margin-top:8px">${n === 0 ? 'Choisis au moins une personne' : n === 1 ? '1 personne sera prévenue' : `${n} personnes seront prévenues`}</div>
     </div>
     <div class="stack rel">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
@@ -260,7 +262,7 @@ function waiting() {
       <div class="info"><div class="n">${esc(m.name)}</div><div class="hint">appelé à ${hhmm(c.at)} · pas de réponse</div></div>
       <div class="badge no">Silence…</div></div>${timer}</div>`;
   }).join('');
-  const notCalled = kids().filter((k) => !c.targets[k.id]).map((k) => `<div class="who" style="background:var(--soft)">
+  const notCalled = f.members.filter((k) => k.id !== c.from && !c.targets[k.id]).map((k) => `<div class="who" style="background:var(--soft)">
       <div class="avatar">${initial(k.name)}</div><div class="info"><div class="n" style="color:var(--muted)">${esc(k.name)}</div><div class="hint">Pas appelé</div></div></div>`).join('');
   const nudgeLabel = silent.length === 1 ? `Relancer ${esc(silent[0].m.name)} maintenant` : 'Relancer ceux qui ne sont pas là';
   return `<section class="screen" style="gap:20px">
@@ -380,7 +382,7 @@ function render() {
   if (!S.fid) html = welcome();
   else if (!S.family) html = `<section class="screen"><div class="calm"><div class="hint">${S.error ? esc(S.error) : 'Chargement…'}</div></div></section>`;
   else if (!meMember()) html = join();
-  else if (meMember().role === 'ado') html = adoScreen();
+  else if (meMember().role === 'ado' || isCalled()) html = adoScreen();
   else if (route() === 'reglages') html = settings();
   else if (route() === 'attente') html = waiting();
   else html = parentMain();

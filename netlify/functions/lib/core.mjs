@@ -95,8 +95,8 @@ function member(f, id) {
 export function startCall(f, { from, to, message, msgMins }, now = Date.now()) {
   const caller = member(f, from);
   if (caller.role !== 'parent') throw httpError(403, 'Seul un parent peut appeler');
-  const targets = [...new Set(to)].map((id) => member(f, id)).filter((m) => m.role === 'ado');
-  if (!targets.length) throw httpError(400, 'Choisis au moins un ado');
+  const targets = [...new Set(to)].map((id) => member(f, id)).filter((m) => m.id !== caller.id);
+  if (!targets.length) throw httpError(400, 'Choisis au moins une personne');
   let text = null;
   if (message !== null && message !== undefined && message !== -1) {
     const mins = Math.min(30, Math.max(5, Math.round(Number(msgMins || 5) / 5) * 5));
