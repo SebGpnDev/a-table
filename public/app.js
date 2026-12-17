@@ -35,6 +35,9 @@ const meMember = () => S.family?.members.find((m) => m.id === S.me);
 const kids = () => S.family.members.filter((m) => m.id !== S.me);
 const isCalled = () => { const t = S.family?.call?.active && S.family.call.targets[S.me]; return !!t && (!t.answer || S.editing); };
 const maxMins = () => (S.family?.settings.maxSteps ?? 3) * 5;
+const prem = () => !!S.family?.premium;
+const PTAG = '<span class="ptag">Premium</span>';
+const parentMax = () => (prem() ? 30 : 10);
 const customs = () => (Array.isArray(S.family?.settings.messages) ? S.family.settings.messages : DEFAULT_CUSTOM);
 const msgText = (i, mins) => ([...FIXED, ...customs()][i] ?? '').replace('{m}', mins);
 
@@ -181,10 +184,10 @@ function join() {
   </section>`;
 }
 
-function pickerHTML(limit) {
+function pickerHTML(limit, parent = false) {
   return `<div class="picker" data-picker hidden>
     <div class="steps">${STEPS.map((v) => `<div class="step${v > limit ? ' off' : ''}" data-step="${v}">${v}</div>`).join('')}</div>
-    <div class="note">${limit < 30 ? `Maximum fixé à ${limit} min` : "Lâche quand c'est bon"}</div>
+    <div class="note">${limit >= 30 ? "Lâche quand c'est bon" : parent ? 'Au-delà de 10 min : option Premium' : `Maximum fixé à ${limit} min`}</div>
   </div>`;
 }
 
@@ -192,10 +195,12 @@ function parentMain() {
   const f = S.family;
   const ks = kids();
   if (S.msg >= customs().length + 2) S.msg = 0;
-  const n = ks.filter((k) => !S.off.has(k.id)).length;
+  const n = ks.filter((k) => !S.off.has(k.id) && !k.locked).length;
   const live = f.call?.active;
   const kidsHTML = ks.length
     ? `<div class="kids">${ks.map((k) => {
+        if (k.locked) return `<button class="kid locked" data-act="locked" aria-pressed="false">
+          <div class="avatar">${initial(k.name)}</div><div class="name">${esc(k.name)}</div>${PTAG}</button>`;
         const on = !S.off.has(k.id);
         return `<button class="kid" data-act="toggle" data-id="${k.id}" aria-pressed="${on}">
           <div class="avatar">${initial(k.name)}</div><div class="name">${esc(k.name)}</div>
@@ -221,7 +226,7 @@ function parentMain() {
     </div>
     <div class="stack rel">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-        <div class="label">Petit mot</div><div class="hint" style="font-size:12px">Appui long sur « Dans … min » pour régler</div></div>
+        <div class="label">Petit mot</div><div class="hint" style="font-size:12px">Appui long sur « Dans … min » : ${prem() ? '5 à 30' : '5 ou 10'} min</div></div>
       <div class="msgs">
         <div class="msg-row2">
           <button class="chip" data-act="msg" data-i="0" aria-pressed="${S.msg === 0}">${esc(msgText(0))}</button>
@@ -229,11 +234,11 @@ function parentMain() {
         </div>
         ${customs().map((m, j) => `<button class="chip" data-act="msg" data-i="${j + 2}" aria-pressed="${S.msg === j + 2}">${esc(m)}</button>`).join('')}
       </div>
-      ${pickerHTML(30)}
+      ${pickerHTML(parentMax(), true)}
     </div>
     <div class="row">
-      <div><div class="t">Relance automatique</div><div class="hint">Toutes les 2 min tant qu'ils ne répondent pas</div></div>
-      <button class="switch" role="switch" aria-checked="${f.settings.relance}" aria-label="Relance automatique" data-act="relance"><span></span></button>
+      <div><div class="t">Relance automatique ${prem() ? '' : PTAG}</div><div class="hint">Toutes les 2 min tant qu'ils ne répondent pas</div></div>
+      <button class="switch" role="switch" aria-checked="${f.settings.relance}" aria-label="Relance automatique" data-act="${prem() ? 'relance' : 'locked'}" ${prem() ? '' : 'aria-disabled="true"'}><span></span></button>
     </div>
   </section>`;
 }
@@ -302,39 +307,42 @@ function settings() {
   const members = f.members.map((m) => `<div class="member">
       <div class="avatar">${initial(m.name)}</div>
       <div class="info"><div class="n">${esc(m.name)}${m.id === S.me ? ' (toi)' : ''}</div>
-      <div class="hint">${m.role === 'parent' ? 'Parent' : 'Ado'} · ${m.notif ? 'notifications actives' : 'notifications pas activées'}</div></div>
+      <div class="hint">${m.role === 'parent' ? 'Parent' : 'Ado'} · ${m.locked ? 'verrouillé, option Premium' : m.notif ? 'notifications actives' : 'notifications pas activées'}</div></div>
       ${m.id === S.me ? '' : `<button class="icon-btn" data-act="remove" data-id="${m.id}" aria-label="Retirer ${esc(m.name)}">${ico.x}</button>`}
     </div>`).join('');
   return `<section class="screen" style="gap:20px">
     <div class="top"><button class="round" data-go="main" aria-label="Retour">${ico.back}</button></div>
     <h1>Réglages</h1>
+    ${premiumCard()}
     <div class="stack">
-      <div class="label">Réponse « Dans … min » de l'ado</div>
+      <div class="label">Réponse « Dans … min » de l'ado ${prem() ? '' : PTAG}</div>
       <div class="card stack" style="gap:18px;padding:18px 16px">
         <div class="stack" style="gap:4px"><div style="font-size:16px;font-weight:600">Délai maximum autorisé</div>
           <div class="hint" style="font-size:14px;line-height:1.4">En appui long, l'ado avance de 5 min en 5 min, sans dépasser ce que tu fixes ici.</div></div>
-        <div class="stepper">
+        ${prem() ? '' : '<div class="explain">Option Premium. En version gratuite, l’ado répond seulement « J’arrive » ou « Déjà là ».</div>'}
+        <div class="stepper${prem() ? '' : ' off'}">
           <button data-act="steps" data-d="-1" aria-label="Un pas de moins" ${n === 0 ? 'disabled' : ''}>${ico.minus}</button>
           <div class="val" role="status"><div class="big-num">${n === 0 ? 'Aucun' : `${max} min`}</div>
             <div class="hint">${n === 0 ? 'pas de délai possible' : n === 1 ? '1 pas de 5 min' : `${n} pas de 5 min`}</div></div>
           <button class="plus" data-act="steps" data-d="1" aria-label="Un pas de plus" ${n === 6 ? 'disabled' : ''}>${ico.plus}</button>
         </div>
         <div class="steps segs">${STEPS.map((v, i) => `<div class="step${i < n ? '' : ' off'}">${v}</div>`).join('')}</div>
-        <div class="explain">${explain}</div>
+        ${prem() ? `<div class="explain">${explain}</div>` : ''}
       </div>
     </div>
     <div class="stack">
       <div class="label">Petits mots</div>
       <div class="card stack">
-        <div class="hint" style="font-size:14px;line-height:1.45">Les deux premiers sont fixes. Tu peux modifier les autres, changer leur ordre et en avoir jusqu'à ${MAX_CUSTOM}.</div>
+        <div class="hint" style="font-size:14px;line-height:1.45">${prem() ? `Les deux premiers sont fixes. Tu peux modifier les autres, changer leur ordre et en avoir jusqu'à ${MAX_CUSTOM}.` : `Modifier, réordonner et ajouter des messages : option Premium ${PTAG}`}</div>
         <div class="msg-edit fixed"><span>${esc(FIXED[0])}</span><em>fixe</em></div>
         <div class="msg-edit fixed"><span>Dans … min</span><em>fixe · appui long</em></div>
-        ${msgEditor()}
-        ${customs().length < MAX_CUSTOM ? '<button class="btn" data-act="msg-add">Ajouter un message</button>' : ''}
+        ${prem() ? msgEditor() : customs().map((m) => `<div class="msg-edit fixed"><span>${esc(m)}</span><em>par défaut</em></div>`).join('')}
+        ${prem() && customs().length < MAX_CUSTOM ? '<button class="btn" data-act="msg-add">Ajouter un message</button>' : ''}
       </div>
     </div>
     <div class="stack">
       <div class="label">La famille</div>
+      ${prem() ? '' : `<div class="hint">Version gratuite : 2 parents et 1 ado. Au-delà : option Premium ${PTAG}</div>`}
       <div class="card" style="padding:8px 16px">${members}</div>
       <form class="card stack" data-form="add">
         <input class="field" name="name" placeholder="Prénom à ajouter" maxlength="24" required>
@@ -351,6 +359,30 @@ function settings() {
       </div>
     </div>
   </section>`;
+}
+
+function premiumCard() {
+  const f = S.family;
+  if (f.paid) return `<div class="row"><div><div class="t">Premium actif</div><div class="hint">Toutes les options sont débloquées.</div></div>${ico.check}</div>`;
+  if (prem()) {
+    const end = new Date(f.trialEndsAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    return `<div class="card stack premium"><div style="font-size:17px;font-weight:700">Essai gratuit en cours</div>
+      <div class="hint" style="font-size:14px;line-height:1.45">Tout est inclus jusqu’au ${end}. Ensuite, les options marquées ${PTAG} demandent un code Premium.</div>
+      <input class="field" name="code" placeholder="Code Premium" autocapitalize="characters" autocomplete="off">
+      <button class="btn" data-act="unlock">Débloquer dès maintenant</button></div>`;
+  }
+  return `<div class="card stack premium">
+    <div style="font-size:17px;font-weight:700">Passer à Premium</div>
+    <ul>
+      <li>Plus de 2 parents et plus d’un ado</li>
+      <li>« Dans … min » jusqu’à 30 min</li>
+      <li>Relance automatique</li>
+      <li>Réponse « Dans … min » pour l’ado</li>
+      <li>Messages 3 à 6 personnalisés</li>
+    </ul>
+    <input class="field" name="code" placeholder="Code Premium" autocapitalize="characters" autocomplete="off">
+    <button class="btn primary" data-act="unlock">Débloquer</button>
+  </div>`;
 }
 
 function msgEditor() {
@@ -396,7 +428,8 @@ function adoScreen() {
       <div class="sent"><div class="t">Réponse envoyée : « ${esc(mine.answer)} »</div><div class="hint">${hint}</div>
         <button class="btn link" data-act="edit">Changer ma réponse</button></div></section>`;
   }
-  const holdHint = max === 0 ? `${esc(c.fromName)} n’autorise pas de délai ce soir`
+  const holdHint = !prem() ? 'Répondre « Dans … min » : option Premium'
+    : max === 0 ? `${esc(c.fromName)} n’autorise pas de délai ce soir`
     : max === 5 ? `${esc(c.fromName)} autorise 5 min maximum` : `Appui long sur « Dans … min » : jusqu’à ${max} min`;
   return `<section class="screen red" style="gap:24px">${head}
     <div class="stack rel">
@@ -446,6 +479,14 @@ $app.addEventListener('click', async (e) => {
   switch (b.dataset.act) {
     case 'iam':
       S.me = b.dataset.id; persist(); render(); break;
+    case 'locked':
+      toast('Option Premium : à débloquer dans les Réglages'); break;
+    case 'unlock': {
+      const code = $app.querySelector('[name="code"]')?.value;
+      const r = await act('premium', { code });
+      if (r) toast('Premium activé, merci !');
+      break;
+    }
     case 'toggle': {
       const id = b.dataset.id;
       S.off.has(id) ? S.off.delete(id) : S.off.add(id);
@@ -459,7 +500,7 @@ $app.addEventListener('click', async (e) => {
       f.settings.relance = !f.settings.relance; render();
       act('settings', { relance: f.settings.relance }); break;
     case 'call': {
-      const to = kids().filter((k) => !S.off.has(k.id)).map((k) => k.id);
+      const to = kids().filter((k) => !S.off.has(k.id) && !k.locked).map((k) => k.id);
       const r = await act('call', { from: S.me, to, message: S.msg, msgMins: S.msgMins });
       if (r) { go('attente'); render(); }
       break;
@@ -554,7 +595,7 @@ $app.addEventListener('pointerdown', (e) => {
   const b = e.target.closest('[data-hold]');
   if (!b || b.disabled) return;
   const isAdo = b.dataset.hold === 'ado';
-  const limit = isAdo ? maxMins() : 30;
+  const limit = isAdo ? maxMins() : parentMax();
   const picker = b.closest('.rel').querySelector('[data-picker]');
   const h = { b, picker, held: false, mins: 5, limit, isAdo };
   S.hold = h;

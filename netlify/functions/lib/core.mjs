@@ -16,8 +16,42 @@ export const DEFAULT_CUSTOM = ['Venez mettre la table', 'On mange dehors'];
 export const MIN_CUSTOM = 2;
 export const MAX_CUSTOM = 4;
 
+// Version gratuite : 2 parents, 1 ado, « Dans 5 ou 10 min » côté parent,
+// pas de relance automatique, pas de délai pour l'ado, messages par défaut.
+// Premium débloque tout.
+export const FREE = { parents: 2, ados: 1, parentMins: 10 };
+
+export const TRIAL_MS = 7 * 24 * 60 * 60 * 1000; // 7 jours d'essai, tout inclus
+export const trialEndsAt = (f) => (f.createdAt || 0) + TRIAL_MS;
+export const isPremium = (f, now = Date.now()) => !!f.premium || now < trialEndsAt(f);
+
 export function customMessages(f) {
+  if (!isPremium(f)) return DEFAULT_CUSTOM;
   return Array.isArray(f.settings.messages) ? f.settings.messages : DEFAULT_CUSTOM;
+}
+
+// Membres utilisables : en gratuit, les 2 premiers parents et le premier ado.
+export function activeIds(f) {
+  if (isPremium(f)) return new Set(f.members.map((m) => m.id));
+  const ids = new Set();
+  let p = 0, a = 0;
+  for (const m of f.members) {
+    if (m.role === 'parent' ? p++ < FREE.parents : a++ < FREE.ados) ids.add(m.id);
+  }
+  return ids;
+}
+
+function needPremium(what) {
+  return httpError(402, `${what} : option Premium`);
+}
+
+// Codes Premium rangés dans la variable d'environnement PREMIUM_CODES (séparés par des virgules).
+export function unlock(f, code, validCodes) {
+  const c = String(code ?? '').trim().toUpperCase();
+  if (!c || !validCodes.map((x) => x.trim().toUpperCase()).filter(Boolean).includes(c)) {
+    throw httpError(400, 'Code invalide');
+  }
+  f.premium = true;
 }
 
 export function newId(bytes = 9) {
@@ -38,10 +72,17 @@ function cleanName(name) {
 
 // Ce que l'on renvoie au téléphone : jamais les abonnements aux notifications.
 export function publicFamily(f) {
+  const active = activeIds(f);
   return {
     id: f.id,
-    members: f.members.map(({ id, name, role }) => ({ id, name, role, notif: !!f.subs?.[id]?.length })),
-    settings: f.settings,
+    members: f.members.map(({ id, name, role }) => ({ id, name, role, notif: !!f.subs?.[id]?.length, locked: !active.has(id) })),
+    premium: isPremium(f),
+    paid: !!f.premium,
+    trialEndsAt: trialEndsAt(f),
+    free: FREE,
+    settings: isPremium(f)
+      ? f.settings
+      : { ...f.settings, maxSteps: 0, relance: false, messages: DEFAULT_CUSTOM },
     call: f.call,
   };
 }
@@ -64,6 +105,11 @@ export function createFamily(parentName) {
 export function addMember(f, name, role) {
   if (f.members.length >= 12) throw httpError(400, 'Famille complète');
   const m = { id: newId(6), name: cleanName(name), role: role === 'parent' ? 'parent' : 'ado' };
+  if (!isPremium(f)) {
+    const n = f.members.filter((x) => x.role === m.role).length;
+    if (m.role === 'parent' && n >= FREE.parents) throw needPremium('Plus de 2 parents');
+    if (m.role === 'ado' && n >= FREE.ados) throw needPremium('Plus d’un ado');
+  }
   f.members.push(m);
   return m;
 }
@@ -79,6 +125,11 @@ export function removeMember(f, memberId) {
 }
 
 export function updateSettings(f, { maxSteps, relance, messages }) {
+  if (!isPremium(f)) {
+    if (maxSteps !== undefined && Number(maxSteps) !== 0) throw needPremium('Délai de l’ado');
+    if (relance) throw needPremium('Relance automatique');
+    if (messages !== undefined) throw needPremium('Messages personnalisés');
+  }
   if (maxSteps !== undefined) {
     const n = Number(maxSteps);
     if (!Number.isInteger(n) || n < 0 || n > MAX_STEPS) throw httpError(400, 'Réglage invalide');
@@ -111,11 +162,14 @@ function member(f, id) {
 export function startCall(f, { from, to, message, msgMins }, now = Date.now()) {
   const caller = member(f, from);
   if (caller.role !== 'parent') throw httpError(403, 'Seul un parent peut appeler');
-  const targets = [...new Set(to)].map((id) => member(f, id)).filter((m) => m.id !== caller.id);
+  const active = activeIds(f);
+  if (!active.has(caller.id)) throw needPremium('Ce parent');
+  const targets = [...new Set(to)].map((id) => member(f, id)).filter((m) => m.id !== caller.id && active.has(m.id));
   if (!targets.length) throw httpError(400, 'Choisis au moins une personne');
   let text = null;
   if (message !== null && message !== undefined && message !== -1) {
-    const mins = Math.min(30, Math.max(5, Math.round(Number(msgMins || 5) / 5) * 5));
+    const top = isPremium(f) ? 30 : FREE.parentMins;
+    const mins = Math.min(top, Math.max(5, Math.round(Number(msgMins || 5) / 5) * 5));
     text = messageText(Number(message), mins, customMessages(f));
   }
   f.call = {
@@ -125,7 +179,7 @@ export function startCall(f, { from, to, message, msgMins }, now = Date.now()) {
     fromName: caller.name,
     at: now,
     message: text,
-    relance: !!f.settings.relance,
+    relance: isPremium(f) && !!f.settings.relance,
     targets: Object.fromEntries(
       targets.map((m) => [m.id, { answer: null, answeredAt: null, dueAt: null, notifiedAt: now, relances: 0 }]),
     ),
@@ -151,7 +205,7 @@ export function answer(f, { memberId, kind, mins }, now = Date.now()) {
     t.answer = 'Déjà là';
     t.dueAt = null;
   } else if (kind === 'later') {
-    const max = f.settings.maxSteps * STEP_MIN;
+    const max = isPremium(f) ? f.settings.maxSteps * STEP_MIN : 0;
     const m = Number(mins);
     if (max === 0) throw httpError(400, "Pas de délai autorisé");
     if (!Number.isInteger(m) || m < STEP_MIN || m > max || m % STEP_MIN) throw httpError(400, 'Délai non autorisé');

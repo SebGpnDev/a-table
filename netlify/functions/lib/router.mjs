@@ -5,7 +5,7 @@ const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
 
 // store : { get(id), set(id, family) }   push : async (family, notifications) => void
-export function makeHandler({ store, push, vapidPublicKey }) {
+export function makeHandler({ store, push, vapidPublicKey, premiumCodes = [] }) {
   async function withFamily(fid, fn) {
     const f = await store.get(fid);
     if (!f) throw Object.assign(new Error('Famille introuvable'), { status: 404 });
@@ -62,6 +62,9 @@ export function makeHandler({ store, push, vapidPublicKey }) {
             return core.answer(f, body);
           case 'nudge':
             return core.nudge(f, body.memberId);
+          case 'premium':
+            core.unlock(f, body.code, premiumCodes);
+            return [];
           case 'end':
             core.endCall(f);
             return [];

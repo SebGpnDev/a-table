@@ -7,6 +7,12 @@ Web app familiale à installer sur iPhone (depuis Safari : Partager, puis « Sur
 - « Dans … min » se règle par appui long, de 5 en 5 min, jusqu'au maximum fixé par le parent dans les réglages (0 à 30 min).
 - Relance automatique toutes les 2 min (3 fois au plus) pour ceux qui ne répondent pas, et un rappel à la fin du délai demandé.
 
+## Gratuit, essai et Premium
+
+- 7 jours d'essai avec tout inclus à la création de la famille.
+- Ensuite, en gratuit : 2 parents et 1 ado, « Dans 5 ou 10 min » côté parent, messages par défaut, pas de relance automatique ni de réponse « Dans … min » pour l'ado.
+- Premium débloque tout avec un code saisi dans les Réglages. Les codes valides sont dans la variable Netlify `PREMIUM_CODES` (séparés par des virgules). Le paiement en ligne viendra plus tard.
+
 ## Hébergement (gratuit, Netlify)
 
 Netlify sert les pages, garde les données de la famille (Netlify Blobs) et lance les relances chaque minute.
